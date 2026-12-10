@@ -129,6 +129,34 @@ export async function fetchBuddyHistory(studentId, token) {
   }
 }
 
+// Gift balance: top buddies from paid weeks, what is spent, reward levels and claims
+export async function fetchGift(studentId, token) {
+  try {
+    const { data, error } = await supabase.rpc('my_gift', { p_student: studentId, p_token: token });
+    if (error || !data || data.status !== 'ok') return { ok: false, status: data?.status };
+    return { ok: true, ...data };
+  } catch (err) {
+    console.error('fetchGift exception:', err);
+    return { ok: false };
+  }
+}
+
+// A parent claims a gift. The server checks everything again.
+export async function claimReward(a) {
+  try {
+    const { data, error } = await supabase.rpc('claim_reward', {
+      p_student: a.studentId, p_token: a.token, p_tier: a.tier, p_gift_id: a.giftId,
+      p_parent_name: a.parentName, p_phone: a.phone, p_address1: a.address1, p_address2: a.address2 || '',
+      p_city: a.city, p_state: a.state, p_pincode: a.pincode, p_consent: !!a.consent,
+    });
+    if (error || !data) return { ok: false };
+    return { ok: true, data };
+  } catch (err) {
+    console.error('claimReward exception:', err);
+    return { ok: false };
+  }
+}
+
 // ── 5. FETCH CITIES ─────────────────────────────────────────────────────────
 // Returns unique list of cities from schools table — dynamic, no hardcoding
 

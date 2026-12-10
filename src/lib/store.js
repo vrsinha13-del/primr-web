@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { calculateStreak, guestLimitReachedForSubject } from './engine';
-import { registerStudent, linkStudentToSchool, guestStart, fetchProgress } from './supabase_sync';
+import { registerStudent, linkStudentToSchool, guestStart, fetchProgress, fetchGift } from './supabase_sync';
 import { recordsFromTopics } from './progress_view';
 import { clearLeftoverAnswers } from './practice_client';
 
@@ -19,6 +19,7 @@ const EMPTY_LEARNING = {
   topicRecords:   {},   // answered / correct per topic (for averages and hints)
   progressTopics: [],   // full per-topic report from the server (mastery, difficulty)
   rewardState:    {},   // buddies and monthly titles, per subject
+  gift:           null, // gift balance, reward levels and claims (from the server)
 };
 
 export const useStore = create(
@@ -78,6 +79,7 @@ export const useStore = create(
             console.error('login: could not load sessions', e);
           }
           await get().refreshProgress();
+          await get().refreshGift();
         }
       },
 
@@ -92,6 +94,16 @@ export const useStore = create(
           progressTopics: p.topics,
           rewardState:    p.rewards,
         });
+        return true;
+      },
+
+      // Ask the server for the gift balance (top buddies from paid weeks) and claims
+      refreshGift: async () => {
+        const s = get();
+        if (!s.isLoggedIn || !s.user?.supabaseId || !s.sessionToken) return false;
+        const g = await fetchGift(s.user.supabaseId, s.sessionToken);
+        if (!g.ok) return false;
+        set({ gift: g });
         return true;
       },
 
@@ -319,6 +331,7 @@ export const useStore = create(
         // and tell the student when their buddy hatched or grew
         let buddyChange = null;
         if (s.isLoggedIn && questionsAnswered > 0) {
+          get().refreshGift();
           const before = s.rewardState?.[subject];
           const fromStage = before?.hasAnyAnswer ? before.buddyStage : 0;
           if (await get().refreshProgress()) {
