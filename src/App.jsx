@@ -7,6 +7,7 @@ import {
 } from './lib/engine';
 import { PracticeClient, flushLeftoverAnswers } from './lib/practice_client';
 import { fetchBuddyHistory } from './lib/supabase_sync';
+import { GiftStrip, GiftScreen } from './GiftUI';
 import { topicBreakdown } from './lib/progress_view';
 import { AuthPrompt, SignupScreen, SigninScreen, ForgotPasswordScreen, ForgotPINScreen } from './lib/auth_screens';
 
@@ -94,6 +95,7 @@ export default function App() {
       const cur = useStore.getState();
       await flushLeftoverAnswers(cur.user?.supabaseId, cur.sessionToken);
       cur.refreshProgress();
+      cur.refreshGift();
     }
     checkSession();
   }, []);
@@ -154,6 +156,7 @@ export default function App() {
       {screen === 'home'                  && <HomeScreen           setScreen={setScreen} startSubject={startSubject} />}
       {screen === 'practice'              && <PracticeScreen       setScreen={setScreen} subject={activeSubject} subj={subj} onEnd={onSessionEnd} onLoginRequired={onLoginRequired} />}
       {screen === 'session_end'           && <SessionEndScreen     setScreen={setScreen} result={sessionResult} subj={subj} startSubject={startSubject} goHome={goHome} />}
+      {screen === 'gift'                  && <GiftScreen           goHome={goHome} />}
       {screen === 'report'                && <StudentReport        setScreen={setScreen} goHome={goHome} />}
       {screen === 'signin'                && <SigninScreen         setScreen={setScreen} goHome={goHome} />}
       {screen === 'signup'                && <SignupScreen         setScreen={setScreen} goHome={goHome} />}
@@ -248,6 +251,7 @@ function HomeScreen({ setScreen, startSubject }) {
               <span style={{ color:'#fff', fontWeight:700, fontSize:12.5, lineHeight:1.4 }}>{rewardBanner}</span>
             </div>
           )}
+          <GiftStrip onOpen={() => setScreen('gift')} />
           <div style={{ display:'flex', gap:8 }}>
             {SUBJECTS.map(s => {
               const rw       = rewardState?.[s.id];
@@ -759,7 +763,7 @@ function PracticeScreen({ setScreen, subject, subj, onEnd, onLoginRequired }) {
 
 // ─── SESSION END ────────────────────────────────────────────────────────────
 function SessionEndScreen({ setScreen, result, subj, startSubject, goHome }) {
-  const { topicRecords } = useStore();
+  const { topicRecords, gift } = useStore();
   if (!result) { goHome(); return null; }
   const { subject, questionsAnswered } = result;
   const msg = sessionEndMessage(topicRecords, subject, questionsAnswered);
@@ -776,6 +780,9 @@ function SessionEndScreen({ setScreen, result, subj, startSubject, goHome }) {
           <div style={{ fontSize:12.5, color:'#92400E', lineHeight:1.5 }}>
             {bc.from === 0 ? 'Practise through the week to help it grow.' : bc.to >= 3 ? 'Fully grown this week. Amazing work!' : 'Keep going to help it grow even more.'}
           </div>
+          {bc.to >= 3 && gift?.paid && (
+            <div style={{ fontSize:12.5, color:'#92400E', fontWeight:700, marginTop:6 }}>Top buddy! It is added to your gift count when the week ends. 🎁</div>
+          )}
         </div>
       )}
       <div className="info-card" style={{ maxWidth:420, width:'100%', textAlign:'center', marginBottom:16 }}>
@@ -806,7 +813,7 @@ const WEEK_DAYS = ['1–7', '8–14', '15–21', '22–end'];
 const stageFromStars = (stars) => (stars >= 5 ? 3 : stars >= 4 ? 2 : 1);
 
 function StudentReport({ setScreen, goHome }) {
-  const { topicRecords, sessionHistory, user, rewardState, sessionToken } = useStore();
+  const { topicRecords, sessionHistory, user, rewardState, sessionToken, gift } = useStore();
   const [hist, setHist]       = useState(null);   // buddy history from the server
   const [showAll, setShowAll] = useState(false);
   useEffect(() => {
@@ -838,6 +845,15 @@ function StudentReport({ setScreen, goHome }) {
       </div>
       <div style={{ padding:'10px 16px 40px', marginTop:-12 }}>
 
+        {gift && (
+          <div className="info-card" style={{ marginTop:14, display:'flex', alignItems:'center', justifyContent:'space-between', gap:10 }}>
+            <div>
+              <div style={{ fontWeight:800, color:'#1B1440', fontSize:14 }}>🎁 Gift count: {gift.balance} buddies</div>
+              <div style={{ fontSize:12, color:'#6b7280', marginTop:2 }}>{gift.paid ? 'Top buddies add up towards a real gift.' : 'Subscribe to start collecting.'}</div>
+            </div>
+            <button className="secondary-btn" style={{ width:'auto', padding:'8px 14px' }} onClick={() => setScreen('gift')}>View gifts</button>
+          </div>
+        )}
         <div style={{ fontFamily:"'Syne',system-ui", fontSize:15, fontWeight:700, color:'#1B1440', margin:'14px 0 10px' }}>🏆 Buddies & Badges</div>
         {SUBJECTS.map(subj => {
           const rw = rewardState?.[subj.id];
